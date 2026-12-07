@@ -1,0 +1,839 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Checklist Closing Bulanan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: sidebar navy di kiri, header periode yang menempel di atas, lalu isi halaman. Status dan prioritas dikodekan sebagai pill berwarna. */
+:root {
+  --navy: #0A2540;
+  --sea: #1D6FA5;
+  --mist: #E3EEF7;
+  --bg: #EDF1F6;
+  --ink: #0F1B2D;
+  --muted: #4F6178;
+  --line: #D3DCE7;
+  --font-body: 'Open Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: light;
+}
+html, body { background: var(--bg); color: var(--ink); font-family: var(--font-body); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); background: #fff; z-index: 60; }
+:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
+.sel {
+  -webkit-appearance: none; appearance: none;
+  background-repeat: no-repeat; background-position: right 0.6rem center; background-size: 14px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230F1B2D' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+}
+input[type="date"] { color-scheme: light; }
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+</style>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: { sans: ['"Open Sans"', 'ui-sans-serif', 'system-ui', '-apple-system', '"Segoe UI"', 'Roboto', 'sans-serif'] },
+      colors: {
+        sea: '#1D6FA5',
+        ink: '#0F1B2D',
+        muted: '#4F6178',
+        line: '#D3DCE7',
+        navy: { 950: '#071A30', 900: '#0A2540', 800: '#0F3460', 700: '#144A7C', 600: '#1D6FA5', 500: '#2F86BE', 200: '#BFD5E8', 100: '#E3EEF7', 50: '#F1F6FB' }
+      }
+    }
+  }
+};
+</script>
+
+<div id="root"><p style="padding:24px;font-family:'Open Sans',system-ui,sans-serif;color:#4F6178">Memuat Checklist Closing Bulanan...</p></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<script id="app">
+(function () {
+'use strict';
+const { useState, useEffect, useMemo, useRef, useCallback, Fragment } = React;
+const html = htm.bind(React.createElement);
+
+/* =====================================================================
+   1. KONSTANTA & DEFINISI DATA
+   Tambah kategori, status, atau halaman baru cukup dengan menambah entri
+   pada daftar di bagian ini.
+   ===================================================================== */
+const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+const CATEGORIES = [
+  { id: 'pegawai', label: 'Akrual Penghasilan Pegawai', short: 'Penghasilan Pegawai', hint: 'Gaji, tunjangan, lembur, PPh 21' },
+  { id: 'intercompany', label: 'Akrual Tagihan Intercompany', short: 'Tagihan Intercompany', hint: 'Pelindo dan anak usaha' },
+  { id: 'sewa', label: 'Akrual Sewa Kapal', short: 'Sewa Kapal', hint: 'Tarif, hari aktif, off-hire' },
+  { id: 'bbm', label: 'Penyesuaian Pemakaian BBM', short: 'Pemakaian BBM', hint: 'Kapal tunda sampai cut-off' }
+];
+
+const STATUSES = [
+  { id: 'todo', label: 'Belum Mulai', pill: 'bg-[#E8ECF1] text-[#34455A]', dot: '#7B8CA0', bar: '#B6C2D1' },
+  { id: 'progress', label: 'Proses', pill: 'bg-[#DCEBFA] text-[#0F4C81]', dot: '#1D6FA5', bar: '#2F86BE' },
+  { id: 'review', label: 'Menunggu Review', pill: 'bg-[#ECE6FA] text-[#4B2E91]', dot: '#6D4BC4', bar: '#8E73D6' },
+  { id: 'done', label: 'Selesai', pill: 'bg-[#DDF3E6] text-[#0F6B40]', dot: '#177A4D', bar: '#2E9B67' }
+];
+
+const PRIORITIES = [
+  { id: 'high', label: 'Tinggi', cls: 'bg-[#FBE3E0] text-[#9B1C14] ring-[#F1B9B3]' },
+  { id: 'mid', label: 'Sedang', cls: 'bg-[#FFF1D6] text-[#7A4B00] ring-[#EBCB8B]' },
+  { id: 'low', label: 'Rendah', cls: 'bg-white text-[#4F6178] ring-[#C5D0DC]' }
+];
+
+const indexById = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
+const CATEGORY_BY = indexById(CATEGORIES);
+const STATUS_BY = indexById(STATUSES);
+const PRIORITY_BY = indexById(PRIORITIES);
+
+const PAGES = [
+  { id: 'dashboard', hash: 'dashboard', label: 'Dashboard Closing', icon: 'dashboard' },
+  { id: 'checklist', hash: 'checklist', label: 'Checklist Operasional', icon: 'checklist' },
+  { id: 'bdd', hash: 'bdd-akrual', label: 'BDD & Akrual Lainnya', icon: 'layers', phase2: true },
+  { id: 'rekap', hash: 'rekap-signoff', label: 'Rekap & Sign-Off', icon: 'signoff', phase2: true }
+];
+
+/* Template awal: [kategori, uraian, prioritas, hari kerja setelah akhir bulan] */
+const TEMPLATE = [
+  ['pegawai', 'Rekonsiliasi gaji pokok dan tunjangan terhadap payroll register', 'high', 2],
+  ['pegawai', 'Rekonsiliasi lembur sampai cut-off (rekap absensi dan SPL)', 'mid', 2],
+  ['pegawai', 'Hitung akrual komponen yang belum dibayar (THR, bonus, cuti)', 'mid', 3],
+  ['pegawai', 'Cek potongan pegawai dan PPh 21 (BPJS, iuran pensiun, pajak)', 'high', 3],
+  ['pegawai', 'Validasi jurnal akrual penghasilan pegawai', 'high', 4],
+  ['pegawai', 'Arsipkan dokumen pendukung payroll periode closing', 'low', 5],
+  ['intercompany', 'Cocokkan tagihan dan jasa antar entitas grup (Pelindo dan anak usaha)', 'high', 2],
+  ['intercompany', 'Konfirmasi nilai tagihan ke counterpart intercompany', 'high', 3],
+  ['intercompany', 'Lengkapi dokumen pendukung (invoice, BAST, kontrak atau PO)', 'mid', 3],
+  ['intercompany', 'Cek selisih saldo piutang dan utang intercompany', 'high', 4],
+  ['intercompany', 'Posting jurnal akrual tagihan intercompany', 'high', 4],
+  ['intercompany', 'Perbarui rekap saldo intercompany untuk eliminasi konsolidasi', 'low', 5],
+  ['sewa', 'Verifikasi tarif sewa tiap kapal sesuai perjanjian charter', 'high', 1],
+  ['sewa', 'Hitung hari aktif dan hari off-hire sampai cut-off', 'high', 2],
+  ['sewa', 'Hitung nilai akrual sewa (tarif x hari aktif)', 'high', 3],
+  ['sewa', 'Pisahkan porsi akrual dan BDD', 'mid', 3],
+  ['sewa', 'Posting jurnal akrual sewa kapal', 'high', 4],
+  ['sewa', 'Cocokkan saldo akrual sewa dengan dokumen charter', 'low', 5],
+  ['bbm', 'Rekonsiliasi stok awal BBM per kapal tunda', 'high', 2],
+  ['bbm', 'Cocokkan pengisian BBM dengan invoice dan BAST', 'high', 2],
+  ['bbm', 'Hitung pemakaian aktual kapal tunda sampai cut-off', 'high', 3],
+  ['bbm', 'Validasi laporan operasional kapal (jam operasi terhadap pemakaian BBM)', 'mid', 3],
+  ['bbm', 'Buat jurnal penyesuaian pemakaian BBM', 'high', 4],
+  ['bbm', 'Buat jurnal selisih stok BBM (fisik terhadap buku)', 'mid', 5]
+];
+
+const DEFAULT_FILTERS = { q: '', category: 'all', status: 'all', priority: 'all' };
+
+/* =====================================================================
+   2. UTILITAS TANGGAL & PERIODE
+   ===================================================================== */
+const pad = (n) => String(n).padStart(2, '0');
+const toISO = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const periodKey = (p) => p.year + '-' + pad(p.month);
+const periodEnd = (p) => new Date(p.year, p.month, 0);
+
+function addWorkdays(start, n) {
+  const d = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+  let left = n;
+  while (left > 0) {
+    d.setDate(d.getDate() + 1);
+    const w = d.getDay();
+    if (w !== 0 && w !== 6) left--;
+  }
+  return d;
+}
+
+function fmtDate(iso) {
+  if (!iso) return '-';
+  const parts = iso.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) return '-';
+  return new Date(parts[0], parts[1] - 1, parts[2]).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+const genId = () => 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+/* =====================================================================
+   3. PENYIMPANAN (localStorage, aman bila diblokir browser)
+   ===================================================================== */
+const KEY_PREFIX = 'jai-closing:v1:';
+const Store = {
+  ok: (function () {
+    try { localStorage.setItem('__jai_test', '1'); localStorage.removeItem('__jai_test'); return true; } catch (e) { return false; }
+  })(),
+  read(key) {
+    try { const raw = localStorage.getItem(KEY_PREFIX + key); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+  },
+  write(key, value) {
+    try { localStorage.setItem(KEY_PREFIX + key, JSON.stringify(value)); return true; } catch (e) { return false; }
+  }
+};
+
+function buildTemplate(period) {
+  const end = periodEnd(period);
+  return TEMPLATE.map(function (row, idx) {
+    return {
+      id: 'tpl-' + row[0] + '-' + idx,
+      category: row[0], title: row[1], priority: row[2], status: 'todo', note: '',
+      dueDate: toISO(addWorkdays(end, row[3]))
+    };
+  });
+}
+
+function normalizeItem(i) {
+  return {
+    id: i.id,
+    category: i.category,
+    title: i.title,
+    status: STATUS_BY[i.status] ? i.status : 'todo',
+    priority: PRIORITY_BY[i.priority] ? i.priority : 'mid',
+    dueDate: typeof i.dueDate === 'string' ? i.dueDate : '',
+    note: typeof i.note === 'string' ? i.note : ''
+  };
+}
+
+function loadItems(period) {
+  const saved = Store.read('items:' + periodKey(period));
+  if (Array.isArray(saved)) {
+    return saved
+      .filter((i) => i && typeof i.id === 'string' && typeof i.title === 'string' && CATEGORY_BY[i.category])
+      .map(normalizeItem);
+  }
+  return buildTemplate(period);
+}
+
+function loadPeriod() {
+  const now = new Date();
+  const fallback = { year: now.getFullYear(), month: now.getMonth() + 1 };
+  const p = Store.read('period');
+  if (p && Number.isInteger(p.year) && Number.isInteger(p.month) && p.month >= 1 && p.month <= 12) return p;
+  return fallback;
+}
+
+/* =====================================================================
+   4. HOOKS
+   ===================================================================== */
+/* Item checklist per periode; tersimpan otomatis setiap ada perubahan. */
+function usePeriodItems(period) {
+  const key = periodKey(period);
+  const [state, setState] = useState(() => ({ key: key, items: loadItems(period) }));
+  if (state.key !== key) setState({ key: key, items: loadItems(period) });
+  useEffect(() => { Store.write('items:' + state.key, state.items); }, [state]);
+  const setItems = useCallback((updater) => {
+    setState((s) => ({ key: s.key, items: typeof updater === 'function' ? updater(s.items) : updater }));
+  }, []);
+  return [state.key === key ? state.items : [], setItems];
+}
+
+/* Halaman aktif mengikuti hash URL, sehingga tiap halaman bisa dibookmark. */
+function usePage() {
+  const read = () => {
+    const h = (window.location.hash || '').slice(1);
+    const p = PAGES.find((x) => x.hash === h);
+    return p ? p.id : 'dashboard';
+  };
+  const [page, setPage] = useState(read);
+  useEffect(() => {
+    const on = () => setPage(read());
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
+  const go = useCallback((id) => {
+    const p = PAGES.find((x) => x.id === id);
+    if (p) { try { window.location.hash = p.hash; } catch (e) { /* abaikan */ } }
+    setPage(id);
+    window.scrollTo(0, 0);
+  }, []);
+  return [page, go];
+}
+
+function useToast() {
+  const [toast, setToast] = useState(null);
+  const timer = useRef(null);
+  const show = useCallback((msg) => {
+    setToast({ msg: msg, id: Date.now() });
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setToast(null), 2600);
+  }, []);
+  return [toast, show];
+}
+
+/* =====================================================================
+   5. KOMPONEN DASAR
+   ===================================================================== */
+const GUTTER = { paddingLeft: 'max(16px, env(safe-area-inset-left, 0px))', paddingRight: 'max(16px, env(safe-area-inset-right, 0px))' };
+const STICKY_TOP = { top: 'env(safe-area-inset-top, 0px)' };
+
+const FIELD = 'w-full rounded-md border border-[#B8C5D3] bg-white px-3 py-2 text-sm text-ink placeholder:text-[#6B7C90] focus:border-sea focus:outline-none focus:ring-2 focus:ring-sea/30';
+const LABEL = 'mb-1 block text-xs font-bold uppercase tracking-wide text-muted';
+const BTN_PRIMARY = 'inline-flex items-center justify-center gap-2 rounded-md bg-navy-800 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-700 active:bg-navy-900';
+const BTN_SECONDARY = 'inline-flex items-center justify-center gap-2 rounded-md border border-[#B8C5D3] bg-white px-3.5 py-2 text-sm font-semibold text-navy-800 hover:bg-navy-50';
+const BTN_DANGER = 'inline-flex items-center justify-center gap-2 rounded-md bg-[#B3261E] px-4 py-2 text-sm font-semibold text-white hover:bg-[#962019]';
+const BTN_ICON = 'inline-flex h-9 w-9 items-center justify-center rounded-md text-navy-700 hover:bg-navy-100';
+
+const ICONS = {
+  dashboard: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z',
+  checklist: 'M9 6h11M9 12h11M9 18h11M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17',
+  layers: 'M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5',
+  signoff: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM8 12.5l3 3 5-6',
+  pencil: 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
+  plus: 'M12 5v14M5 12h14',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',
+  x: 'M6 6l12 12M18 6L6 18',
+  arrow: 'M5 12h14M13 6l6 6-6 6',
+  alert: 'M12 3l10 18H2L12 3zM12 10v5M12 18v.01',
+  check: 'M5 12.5l4.5 4.5L19 7',
+  reset: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5',
+  anchor: 'M12 7.5V21M7.5 11h9M5 15c0 3.5 3.1 6 7 6s7-2.5 7-6M14.5 5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z'
+};
+
+function Icon({ name, size = 18, className = '' }) {
+  return html`<svg viewBox="0 0 24 24" width=${size} height=${size} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className=${className} aria-hidden="true"><path d=${ICONS[name]} /></svg>`;
+}
+
+function StatusBadge({ status }) {
+  const s = STATUS_BY[status] || STATUSES[0];
+  return html`<span className=${'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ' + s.pill}>
+    <span className="h-1.5 w-1.5 rounded-full" style=${{ background: s.dot }}></span>${s.label}
+  </span>`;
+}
+
+function PriorityBadge({ priority }) {
+  const p = PRIORITY_BY[priority] || PRIORITIES[1];
+  return html`<span className=${'inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ring-1 ring-inset ' + p.cls}>${p.label}</span>`;
+}
+
+/* Bar bersegmen: selesai, menunggu review, proses; sisanya adalah belum mulai. */
+function SegBar({ counts, total, height = 'h-2.5', track = 'bg-[#DDE4EC]', label }) {
+  return html`<div role="img" aria-label=${label} className=${'flex w-full overflow-hidden rounded-full ' + track + ' ' + height}>
+    ${['done', 'review', 'progress'].map((id) => counts[id] ? html`<div key=${id} style=${{ width: (counts[id] / total * 100) + '%', background: STATUS_BY[id].bar }}></div>` : null)}
+  </div>`;
+}
+
+function summarize(items) {
+  const counts = { todo: 0, progress: 0, review: 0, done: 0 };
+  items.forEach((i) => { counts[i.status] = (counts[i.status] || 0) + 1; });
+  const total = items.length;
+  return { total: total, counts: counts, pct: total ? Math.round(counts.done / total * 100) : 0 };
+}
+
+const isOverdue = (item, today) => item.status !== 'done' && !!item.dueDate && item.dueDate < today;
+
+function Overlay({ onClose, labelledBy, children }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
+  }, [onClose]);
+  return html`<div className="fixed inset-0 z-[70] bg-[#071A30]/60" style=${{ paddingLeft: 'env(safe-area-inset-left, 0px)', paddingRight: 'env(safe-area-inset-right, 0px)' }}>
+    <div className="flex h-full w-full items-end justify-center sm:items-center sm:p-4" onMouseDown=${(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div role="dialog" aria-modal="true" aria-labelledby=${labelledBy} className="max-h-full w-full overflow-y-auto rounded-t-xl bg-white shadow-2xl sm:max-w-lg sm:rounded-xl">${children}</div>
+    </div>
+  </div>`;
+}
+
+function ConfirmDialog({ title, message, confirmLabel, danger, onConfirm, onCancel }) {
+  return html`<${Overlay} onClose=${onCancel} labelledBy="confirm-title">
+    <div className="px-5 pt-5">
+      <h2 id="confirm-title" className="text-lg font-bold text-navy-900">${title}</h2>
+      <p className="mt-2 text-sm leading-relaxed text-muted">${message}</p>
+    </div>
+    <div className="mt-5 flex justify-end gap-2 border-t border-line px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
+      <button type="button" className=${BTN_SECONDARY} onClick=${onCancel}>Batal</button>
+      <button type="button" className=${danger ? BTN_DANGER : BTN_PRIMARY} onClick=${onConfirm}>${confirmLabel}</button>
+    </div>
+  <//>`;
+}
+
+function Toast({ toast }) {
+  if (!toast) return null;
+  return html`<div className="pointer-events-none fixed inset-x-0 z-[80] flex justify-center" style=${{ ...GUTTER, bottom: 'max(16px, env(safe-area-inset-bottom, 0px))' }}>
+    <div role="status" aria-live="polite" className="pointer-events-auto flex items-center gap-2 rounded-lg bg-navy-900 px-4 py-2.5 text-sm font-semibold text-white shadow-lg">
+      <${Icon} name="check" size=${16} />${toast.msg}
+    </div>
+  </div>`;
+}
+
+/* =====================================================================
+   6. KERANGKA: SIDEBAR, NAVIGASI MOBILE, HEADER
+   ===================================================================== */
+function Sidebar({ page, go }) {
+  return html`<aside className="hidden shrink-0 bg-navy-900 text-white lg:sticky lg:flex lg:h-screen lg:w-64 lg:flex-col" style=${STICKY_TOP}>
+    <div className="flex h-full flex-col gap-6 py-6 pr-4" style=${{ paddingLeft: GUTTER.paddingLeft }}>
+      <div className="flex items-center gap-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-sea text-white"><${Icon} name="anchor" size=${22} /></span>
+        <div className="min-w-0">
+          <p className="text-sm font-bold leading-tight">PT Jasa Armada Indonesia Tbk</p>
+          <p className="mt-0.5 text-xs text-navy-200">Anggaran & Akuntansi</p>
+        </div>
+      </div>
+      <nav aria-label="Menu utama" className="flex flex-col gap-1">
+        ${PAGES.map((p) => html`<button key=${p.id} type="button" onClick=${() => go(p.id)} aria-current=${page === p.id ? 'page' : undefined}
+          className=${'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold ' + (page === p.id ? 'bg-white text-navy-900' : 'text-navy-100 hover:bg-white/10')}>
+          <${Icon} name=${p.icon} size=${18} />
+          <span className="min-w-0 flex-1 text-left">${p.label}</span>
+          ${p.phase2 && html`<span className=${'rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ' + (page === p.id ? 'bg-navy-100 text-navy-700' : 'bg-white/10 text-navy-200')}>Tahap 2</span>`}
+        </button>`)}
+      </nav>
+      <p className="mt-auto text-xs leading-relaxed text-navy-200">Perubahan tersimpan otomatis di browser ini, terpisah untuk setiap periode closing.</p>
+    </div>
+  </aside>`;
+}
+
+function MobileNav({ page, go }) {
+  return html`<nav aria-label="Menu utama" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-2 lg:hidden">
+    ${PAGES.map((p) => html`<button key=${p.id} type="button" onClick=${() => go(p.id)} aria-current=${page === p.id ? 'page' : undefined}
+      className=${'flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm font-semibold ' + (page === p.id ? 'bg-navy-900 text-white' : 'text-navy-800 hover:bg-navy-50')}>
+      <${Icon} name=${p.icon} size=${16} />${p.label}
+    </button>`)}
+  </nav>`;
+}
+
+function Header({ page, go, period, setPeriod }) {
+  const meta = PAGES.find((p) => p.id === page) || PAGES[0];
+  const base = new Date().getFullYear();
+  const years = [];
+  for (let y = base - 3; y <= base + 1; y++) years.push(y);
+  if (years.indexOf(period.year) < 0) { years.push(period.year); years.sort(); }
+  const cutoff = fmtDate(toISO(periodEnd(period)));
+  return html`<header className="sticky z-40 border-b border-line bg-white" style=${STICKY_TOP}>
+    <div style=${GUTTER}>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-3 lg:px-6">
+        <div className="min-w-0">
+          <p className="text-xs font-bold uppercase tracking-wider text-sea">Closing ${MONTHS[period.month - 1]} ${period.year}</p>
+          <h1 className="truncate text-xl font-bold text-navy-900">${meta.label}</h1>
+          <p className="text-xs text-muted lg:hidden">PT Jasa Armada Indonesia Tbk, Anggaran & Akuntansi</p>
+        </div>
+        <div className="flex items-end gap-3">
+          <div>
+            <label htmlFor="period-month" className="block text-[11px] font-bold uppercase tracking-wide text-muted">Periode Closing</label>
+            <div className="mt-1 flex gap-2">
+              <select id="period-month" aria-label="Bulan" className=${'sel ' + FIELD + ' !w-auto pr-8'} value=${period.month} onChange=${(e) => setPeriod({ ...period, month: Number(e.target.value) })}>
+                ${MONTHS.map((m, idx) => html`<option key=${m} value=${idx + 1}>${m}</option>`)}
+              </select>
+              <select id="period-year" aria-label="Tahun" className=${'sel ' + FIELD + ' !w-auto pr-8'} value=${period.year} onChange=${(e) => setPeriod({ ...period, year: Number(e.target.value) })}>
+                ${years.map((y) => html`<option key=${y} value=${y}>${y}</option>`)}
+              </select>
+            </div>
+          </div>
+          <p className="hidden pb-2 text-xs text-muted sm:block">Cut-off ${cutoff}</p>
+        </div>
+      </div>
+      <${MobileNav} page=${page} go=${go} />
+    </div>
+  </header>`;
+}
+
+/* =====================================================================
+   7. HALAMAN 1: DASHBOARD CLOSING
+   ===================================================================== */
+function DashboardPage({ items, period, today, onJump }) {
+  const all = useMemo(() => summarize(items), [items]);
+  const overdue = items.filter((i) => isOverdue(i, today)).length;
+  const priorityOpen = useMemo(
+    () => items.filter((i) => i.priority === 'high' && i.status !== 'done').sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999')),
+    [items]
+  );
+  const shown = priorityOpen.slice(0, 8);
+
+  return html`<div className="flex flex-col gap-6">
+    <section className="rounded-xl bg-navy-900 p-5 text-white sm:p-6" aria-label="Progres keseluruhan">
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:gap-10">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-navy-200">Progres keseluruhan, ${MONTHS[period.month - 1]} ${period.year}</p>
+          <p className="mt-1 flex flex-wrap items-baseline gap-x-3">
+            <span className="text-5xl font-extrabold tabular-nums">${all.pct}%</span>
+            <span className="text-sm tabular-nums text-navy-200">${all.counts.done} dari ${all.total} item selesai</span>
+          </p>
+          <div className="mt-4">
+            <${SegBar} counts=${all.counts} total=${all.total} height="h-3" track="bg-white/15" label=${all.counts.done + ' dari ' + all.total + ' item selesai'} />
+          </div>
+        </div>
+        <dl className="grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-4 lg:w-[420px] lg:grid-cols-2">
+          ${STATUSES.map((s) => html`<div key=${s.id}>
+            <dt className="flex items-center gap-2 text-xs font-semibold text-navy-200"><span className="h-2 w-2 rounded-full" style=${{ background: s.bar }}></span>${s.label}</dt>
+            <dd className="mt-0.5 text-xl font-bold tabular-nums">${all.counts[s.id]}</dd>
+          </div>`)}
+        </dl>
+      </div>
+      ${overdue > 0 && html`<p className="mt-5 flex items-center gap-2 rounded-lg bg-white/10 px-3 py-2 text-sm font-semibold text-[#FFC9C3]"><${Icon} name="alert" size=${16} />${overdue} item melewati target cut-off dan belum selesai</p>`}
+    </section>
+
+    <section aria-label="Progres per kategori">
+      <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-muted">Progres per kategori</h2>
+      <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
+        ${CATEGORIES.map((cat) => {
+          const list = items.filter((i) => i.category === cat.id);
+          const sum = summarize(list);
+          const highOpen = list.filter((i) => i.priority === 'high' && i.status !== 'done').length;
+          return html`<article key=${cat.id} className="flex flex-col gap-3 rounded-xl border border-line bg-white p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="font-bold leading-snug text-navy-900">${cat.label}</h3>
+                <p className="mt-0.5 text-xs text-muted">${cat.hint}</p>
+              </div>
+              <p className="text-2xl font-extrabold tabular-nums text-navy-800">${sum.pct}<span className="text-sm font-bold">%</span></p>
+            </div>
+            <${SegBar} counts=${sum.counts} total=${sum.total} label=${cat.label + ': ' + sum.counts.done + ' dari ' + sum.total + ' item selesai'} />
+            <p className="text-xs tabular-nums text-muted">${sum.counts.done} dari ${sum.total} item selesai</p>
+            <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
+              ${STATUSES.map((s) => html`<li key=${s.id} className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style=${{ background: s.dot }}></span><span className="tabular-nums font-semibold text-ink">${sum.counts[s.id]}</span>${s.label}</li>`)}
+            </ul>
+            <div className="mt-auto flex items-center justify-between gap-2 border-t border-line pt-3">
+              <span className=${'text-xs font-semibold ' + (highOpen ? 'text-[#9B1C14]' : 'text-[#0F6B40]')}>${highOpen ? highOpen + ' prioritas tinggi terbuka' : 'Prioritas tinggi tuntas'}</span>
+              <button type="button" className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy-700 hover:text-navy-900" onClick=${() => onJump({ filters: { category: cat.id } })}>Buka checklist<${Icon} name="arrow" size=${16} /></button>
+            </div>
+          </article>`;
+        })}
+      </div>
+    </section>
+
+    <section className="rounded-xl border border-line bg-white" aria-label="Item prioritas tinggi">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
+        <h2 className="flex items-center gap-2 font-bold text-navy-900">Prioritas tinggi yang belum selesai
+          <span className="rounded-full bg-[#FBE3E0] px-2 py-0.5 text-xs font-bold tabular-nums text-[#9B1C14]">${priorityOpen.length}</span>
+        </h2>
+        ${priorityOpen.length > 0 && html`<button type="button" className=${BTN_SECONDARY} onClick=${() => onJump({ filters: { priority: 'high', status: 'open' } })}>Lihat semua di Checklist<${Icon} name="arrow" size=${16} /></button>`}
+      </div>
+      ${priorityOpen.length === 0
+        ? html`<div className="flex items-center gap-3 px-5 py-8 text-sm text-muted"><span className="grid h-9 w-9 place-items-center rounded-full bg-[#DDF3E6] text-[#0F6B40]"><${Icon} name="check" size=${18} /></span>Semua item prioritas tinggi pada periode ini sudah selesai.</div>`
+        : html`<ul className="divide-y divide-line">
+          ${shown.map((i) => html`<li key=${i.id} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold leading-snug text-ink">${i.title}</p>
+              <p className="mt-0.5 text-xs text-muted">${CATEGORY_BY[i.category].short}, target ${fmtDate(i.dueDate)}
+                ${isOverdue(i, today) && html` <span className="font-bold text-[#B3261E]">(terlambat)</span>`}</p>
+            </div>
+            <div className="flex items-center gap-3 sm:justify-end">
+              <${StatusBadge} status=${i.status} />
+              <button type="button" className=${BTN_SECONDARY + ' !px-3 !py-1.5'} onClick=${() => onJump({ filters: { category: i.category }, focusId: i.id })}>Buka<${Icon} name="arrow" size=${14} /></button>
+            </div>
+          </li>`)}
+        </ul>
+        ${priorityOpen.length > shown.length && html`<p className="border-t border-line px-5 py-3 text-xs text-muted">dan ${priorityOpen.length - shown.length} item prioritas tinggi lainnya.</p>`}`}
+    </section>
+  </div>`;
+}
+
+/* =====================================================================
+   8. HALAMAN 2: CHECKLIST OPERASIONAL
+   ===================================================================== */
+const ROW_COLS = 'xl:grid-cols-[minmax(0,2fr)_160px_150px_minmax(0,1.5fr)_84px]';
+
+function ItemModal({ mode, item, defaultCategory, defaultDue, onSave, onClose }) {
+  const [form, setForm] = useState(() => item ? { ...item } : { category: defaultCategory, title: '', priority: 'mid', status: 'todo', dueDate: defaultDue, note: '' });
+  const [error, setError] = useState('');
+  const titleRef = useRef(null);
+  useEffect(() => { if (titleRef.current) titleRef.current.focus(); }, []);
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const submit = (e) => {
+    e.preventDefault();
+    const title = form.title.trim();
+    if (!title) {
+      setError('Isi uraian item checklist terlebih dahulu.');
+      if (titleRef.current) titleRef.current.focus();
+      return;
+    }
+    onSave({ ...form, title: title, note: form.note.trim() });
+  };
+  return html`<${Overlay} onClose=${onClose} labelledBy="item-modal-title">
+    <form onSubmit=${submit} noValidate>
+      <div className="flex items-center justify-between border-b border-line px-5 py-4">
+        <h2 id="item-modal-title" className="text-lg font-bold text-navy-900">${mode === 'edit' ? 'Edit Item Checklist' : 'Tambah Item Checklist'}</h2>
+        <button type="button" onClick=${onClose} aria-label="Tutup" className=${BTN_ICON}><${Icon} name="x" /></button>
+      </div>
+      <div className="grid gap-4 px-5 py-4 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <label htmlFor="f-title" className=${LABEL}>Uraian item</label>
+          <input id="f-title" ref=${titleRef} type="text" maxLength="200" className=${FIELD} aria-invalid=${error ? 'true' : 'false'} value=${form.title}
+            placeholder="Contoh: Rekonsiliasi saldo akrual dengan buku besar"
+            onChange=${(e) => { set('title', e.target.value); if (error) setError(''); }} />
+          ${error && html`<p role="alert" className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#B3261E]"><${Icon} name="alert" size=${14} />${error}</p>`}
+        </div>
+        <div className="sm:col-span-2">
+          <label htmlFor="f-category" className=${LABEL}>Kategori</label>
+          <select id="f-category" className=${'sel pr-8 ' + FIELD} value=${form.category} onChange=${(e) => set('category', e.target.value)}>
+            ${CATEGORIES.map((c) => html`<option key=${c.id} value=${c.id}>${c.label}</option>`)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="f-priority" className=${LABEL}>Prioritas</label>
+          <select id="f-priority" className=${'sel pr-8 ' + FIELD} value=${form.priority} onChange=${(e) => set('priority', e.target.value)}>
+            ${PRIORITIES.map((p) => html`<option key=${p.id} value=${p.id}>${p.label}</option>`)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="f-status" className=${LABEL}>Status</label>
+          <select id="f-status" className=${'sel pr-8 ' + FIELD} value=${form.status} onChange=${(e) => set('status', e.target.value)}>
+            ${STATUSES.map((s) => html`<option key=${s.id} value=${s.id}>${s.label}</option>`)}
+          </select>
+        </div>
+        <div className="sm:col-span-2">
+          <label htmlFor="f-due" className=${LABEL}>Target cut-off</label>
+          <input id="f-due" type="date" className=${FIELD} value=${form.dueDate} onChange=${(e) => set('dueDate', e.target.value)} />
+        </div>
+        <div className="sm:col-span-2">
+          <label htmlFor="f-note" className=${LABEL}>Catatan</label>
+          <textarea id="f-note" rows="3" maxLength="500" className=${FIELD} value=${form.note}
+            placeholder="Nomor dokumen, keterangan jurnal, atau PIC" onChange=${(e) => set('note', e.target.value)}></textarea>
+        </div>
+      </div>
+      <div className="flex justify-end gap-2 border-t border-line px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
+        <button type="button" className=${BTN_SECONDARY} onClick=${onClose}>Batal</button>
+        <button type="submit" className=${BTN_PRIMARY}>${mode === 'edit' ? 'Simpan perubahan' : 'Tambah item'}</button>
+      </div>
+    </form>
+  <//>`;
+}
+
+function ItemRow({ item, today, highlight, onUpdate, onEdit, onDelete }) {
+  const done = item.status === 'done';
+  const late = isOverdue(item, today);
+  const s = STATUS_BY[item.status] || STATUSES[0];
+  const miniLabel = 'mb-1 block text-[11px] font-bold uppercase tracking-wide text-muted xl:hidden';
+  return html`<div id=${'row-' + item.id} className=${'grid gap-3 border-b border-line px-4 py-3 last:border-b-0 sm:grid-cols-2 xl:items-center ' + ROW_COLS + (highlight ? ' bg-[#EAF4FD] ring-2 ring-inset ring-sea' : '')}>
+    <div className="min-w-0 sm:col-span-2 xl:col-span-1">
+      <p className=${'font-semibold leading-snug ' + (done ? 'text-muted line-through decoration-[#9AA8B8]' : 'text-ink')}>${item.title}</p>
+      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+        <${PriorityBadge} priority=${item.priority} />
+        ${late && html`<span className="inline-flex items-center gap-1 text-xs font-bold text-[#B3261E]"><${Icon} name="alert" size=${13} />Terlambat</span>`}
+      </div>
+    </div>
+    <div>
+      <label htmlFor=${'st-' + item.id} className=${miniLabel}>Status</label>
+      <select id=${'st-' + item.id} className=${'sel w-full rounded-full border-0 py-1.5 pl-3 pr-8 text-sm font-semibold ' + s.pill} value=${item.status} onChange=${(e) => onUpdate(item.id, { status: e.target.value })}>
+        ${STATUSES.map((o) => html`<option key=${o.id} value=${o.id}>${o.label}</option>`)}
+      </select>
+    </div>
+    <div>
+      <label htmlFor=${'due-' + item.id} className=${miniLabel}>Target cut-off</label>
+      <input id=${'due-' + item.id} type="date" className=${'w-full rounded-md border border-[#B8C5D3] bg-white px-2 py-1.5 text-sm tabular-nums focus:border-sea focus:outline-none focus:ring-2 focus:ring-sea/30 ' + (late ? 'font-semibold text-[#B3261E]' : 'text-ink')}
+        value=${item.dueDate} onChange=${(e) => onUpdate(item.id, { dueDate: e.target.value })} />
+    </div>
+    <div className="sm:col-span-2 xl:col-span-1">
+      <label htmlFor=${'note-' + item.id} className=${miniLabel}>Catatan</label>
+      <input id=${'note-' + item.id} type="text" maxLength="500" className=${FIELD + ' !py-1.5'} placeholder="No. dokumen, jurnal, PIC" value=${item.note} onChange=${(e) => onUpdate(item.id, { note: e.target.value })} />
+    </div>
+    <div className="flex justify-end gap-1 sm:col-span-2 xl:col-span-1">
+      <button type="button" className=${BTN_ICON} onClick=${() => onEdit(item)} aria-label=${'Edit item: ' + item.title} title="Edit"><${Icon} name="pencil" size=${17} /></button>
+      <button type="button" className=${BTN_ICON + ' hover:!bg-[#FBE3E0] hover:!text-[#9B1C14]'} onClick=${() => onDelete(item)} aria-label=${'Hapus item: ' + item.title} title="Hapus"><${Icon} name="trash" size=${17} /></button>
+    </div>
+  </div>`;
+}
+
+function ChecklistPage({ items, today, filters, setFilters, focus, onUpdate, onAdd, onEdit, onDelete, onReset }) {
+  const [hl, setHl] = useState(null);
+
+  useEffect(() => {
+    if (!focus.id) return undefined;
+    const el = document.getElementById('row-' + focus.id);
+    if (el) {
+      const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+    }
+    setHl(focus.id);
+    const t = setTimeout(() => setHl(null), 2400);
+    return () => clearTimeout(t);
+  }, [focus.nonce]);
+
+  const q = filters.q.trim().toLowerCase();
+  const visible = items.filter((i) =>
+    (filters.category === 'all' || i.category === filters.category) &&
+    (filters.status === 'all' || (filters.status === 'open' ? i.status !== 'done' : i.status === filters.status)) &&
+    (filters.priority === 'all' || i.priority === filters.priority) &&
+    (!q || (i.title + ' ' + i.note).toLowerCase().indexOf(q) >= 0)
+  );
+  const filtering = filters.q !== '' || filters.category !== 'all' || filters.status !== 'all' || filters.priority !== 'all';
+  const setF = (k, v) => setFilters({ ...filters, [k]: v });
+
+  return html`<div className="flex flex-col gap-4">
+    <div className="flex flex-wrap items-end gap-3 rounded-xl border border-line bg-white p-4">
+      <div className="relative min-w-[220px] flex-1">
+        <label htmlFor="flt-q" className=${LABEL}>Cari item atau catatan</label>
+        <span className="pointer-events-none absolute bottom-0 left-0 flex h-[38px] w-10 items-center justify-center text-muted"><${Icon} name="search" size=${17} /></span>
+        <input id="flt-q" type="search" className=${FIELD + ' pl-9'} placeholder="Ketik kata kunci, no. dokumen, atau PIC" value=${filters.q} onChange=${(e) => setF('q', e.target.value)} />
+      </div>
+      <div className="min-w-[160px]">
+        <label htmlFor="flt-cat" className=${LABEL}>Kategori</label>
+        <select id="flt-cat" className=${'sel pr-8 ' + FIELD} value=${filters.category} onChange=${(e) => setF('category', e.target.value)}>
+          <option value="all">Semua kategori</option>
+          ${CATEGORIES.map((c) => html`<option key=${c.id} value=${c.id}>${c.label}</option>`)}
+        </select>
+      </div>
+      <div className="min-w-[150px]">
+        <label htmlFor="flt-status" className=${LABEL}>Status</label>
+        <select id="flt-status" className=${'sel pr-8 ' + FIELD} value=${filters.status} onChange=${(e) => setF('status', e.target.value)}>
+          <option value="all">Semua status</option>
+          <option value="open">Belum selesai</option>
+          ${STATUSES.map((s) => html`<option key=${s.id} value=${s.id}>${s.label}</option>`)}
+        </select>
+      </div>
+      <div className="min-w-[140px]">
+        <label htmlFor="flt-prio" className=${LABEL}>Prioritas</label>
+        <select id="flt-prio" className=${'sel pr-8 ' + FIELD} value=${filters.priority} onChange=${(e) => setF('priority', e.target.value)}>
+          <option value="all">Semua prioritas</option>
+          ${PRIORITIES.map((p) => html`<option key=${p.id} value=${p.id}>${p.label}</option>`)}
+        </select>
+      </div>
+      <button type="button" className=${BTN_PRIMARY + ' h-[38px]'} onClick=${onAdd}><${Icon} name="plus" size=${16} />Tambah Item</button>
+    </div>
+
+    <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
+      <p className="tabular-nums">Menampilkan <span className="font-bold text-ink">${visible.length}</span> dari ${items.length} item</p>
+      ${filtering && html`<button type="button" className="font-semibold text-navy-700 hover:text-navy-900" onClick=${() => setFilters(DEFAULT_FILTERS)}>Hapus semua filter</button>`}
+    </div>
+
+    ${items.length === 0 && html`<div className="rounded-xl border border-dashed border-[#9FB4C9] bg-white px-6 py-12 text-center">
+      <p className="font-bold text-navy-900">Checklist periode ini kosong</p>
+      <p className="mx-auto mt-1 max-w-md text-sm text-muted">Tambahkan item sendiri atau muat ulang template bawaan untuk periode ini.</p>
+      <div className="mt-4 flex justify-center gap-2">
+        <button type="button" className=${BTN_PRIMARY} onClick=${onAdd}><${Icon} name="plus" size=${16} />Tambah Item</button>
+        <button type="button" className=${BTN_SECONDARY} onClick=${onReset}><${Icon} name="reset" size=${16} />Muat template</button>
+      </div>
+    </div>`}
+
+    ${items.length > 0 && visible.length === 0 && html`<div className="rounded-xl border border-dashed border-[#9FB4C9] bg-white px-6 py-10 text-center">
+      <p className="font-bold text-navy-900">Tidak ada item yang cocok</p>
+      <p className="mt-1 text-sm text-muted">Ubah kata kunci atau filter yang sedang aktif.</p>
+      <button type="button" className=${BTN_SECONDARY + ' mt-4'} onClick=${() => setFilters(DEFAULT_FILTERS)}>Hapus semua filter</button>
+    </div>`}
+
+    ${CATEGORIES.map((cat) => {
+      const rows = visible.filter((i) => i.category === cat.id);
+      if (!rows.length) return null;
+      const sum = summarize(items.filter((i) => i.category === cat.id));
+      return html`<section key=${cat.id} className="overflow-hidden rounded-xl border border-line bg-white" aria-label=${cat.label}>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-navy-50 px-4 py-3">
+          <h2 className="font-bold text-navy-900">${cat.label}</h2>
+          <span className="text-xs tabular-nums text-muted">${sum.counts.done}/${sum.total} selesai</span>
+          <div className="ml-auto w-36"><${SegBar} counts=${sum.counts} total=${sum.total} label=${cat.label + ': ' + sum.pct + ' persen selesai'} /></div>
+        </div>
+        <div className=${'hidden gap-3 border-b border-line px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-muted xl:grid ' + ROW_COLS}>
+          <span>Item</span><span>Status</span><span>Target cut-off</span><span>Catatan</span><span className="text-right">Aksi</span>
+        </div>
+        ${rows.map((i) => html`<${ItemRow} key=${i.id} item=${i} today=${today} highlight=${hl === i.id} onUpdate=${onUpdate} onEdit=${onEdit} onDelete=${onDelete} />`)}
+      </section>`;
+    })}
+
+    ${items.length > 0 && html`<div className="flex justify-end">
+      <button type="button" className="inline-flex items-center gap-2 text-sm font-semibold text-muted hover:text-navy-900" onClick=${onReset}><${Icon} name="reset" size=${15} />Kembalikan ke template periode ini</button>
+    </div>`}
+  </div>`;
+}
+
+/* =====================================================================
+   9. HALAMAN PLACEHOLDER (TAHAP 2)
+   ===================================================================== */
+function PlaceholderPage({ pageId, go }) {
+  const meta = PAGES.find((p) => p.id === pageId);
+  return html`<section className="rounded-xl border border-dashed border-[#9FB4C9] bg-white px-6 py-16 text-center">
+    <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-navy-100 text-navy-700"><${Icon} name=${meta.icon} size=${22} /></div>
+    <p className="mt-4 text-xs font-bold uppercase tracking-wider text-sea">${meta.label}</p>
+    <h2 className="mt-1 text-xl font-bold text-navy-900">Segera hadir - Tahap 2</h2>
+    <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">Halaman ini disiapkan untuk ditambahkan pada tahap berikutnya. Data checklist periode ini tetap tersimpan dan bisa dilanjutkan dari Checklist Operasional.</p>
+    <button type="button" className=${BTN_SECONDARY + ' mt-5'} onClick=${() => go('checklist')}>Ke Checklist Operasional<${Icon} name="arrow" size=${16} /></button>
+  </section>`;
+}
+
+/* =====================================================================
+   10. APLIKASI
+   ===================================================================== */
+function App() {
+  const [period, setPeriodState] = useState(loadPeriod);
+  const setPeriod = (p) => { setPeriodState(p); Store.write('period', p); };
+  const [page, go] = usePage();
+  const [items, setItems] = usePeriodItems(period);
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const [focus, setFocus] = useState({ id: null, nonce: 0 });
+  const [modal, setModal] = useState(null);
+  const [confirm, setConfirm] = useState(null);
+  const [toast, showToast] = useToast();
+  const today = toISO(new Date());
+
+  const jump = (opts) => {
+    setFilters({ ...DEFAULT_FILTERS, ...(opts.filters || {}) });
+    if (opts.focusId) setFocus({ id: opts.focusId, nonce: Date.now() });
+    go('checklist');
+  };
+
+  const updateItem = (id, patch) => setItems((list) => list.map((i) => (i.id === id ? { ...i, ...patch } : i)));
+
+  const saveModal = (data) => {
+    if (modal.mode === 'edit') {
+      updateItem(modal.item.id, data);
+      showToast('Perubahan item disimpan');
+    } else {
+      const id = genId();
+      setItems((list) => [...list, { ...data, id: id }]);
+      setFilters(DEFAULT_FILTERS);
+      setFocus({ id: id, nonce: Date.now() });
+      showToast('Item ditambahkan');
+    }
+    setModal(null);
+  };
+
+  const confirmAction = () => {
+    if (confirm.type === 'delete') {
+      const id = confirm.item.id;
+      setItems((list) => list.filter((i) => i.id !== id));
+      showToast('Item dihapus');
+    } else {
+      setItems(buildTemplate(period));
+      showToast('Template periode dimuat ulang');
+    }
+    setConfirm(null);
+  };
+
+  const defaultCategory = filters.category !== 'all' ? filters.category : CATEGORIES[0].id;
+  const defaultDue = toISO(addWorkdays(periodEnd(period), 3));
+
+  let content;
+  if (page === 'dashboard') {
+    content = html`<${DashboardPage} items=${items} period=${period} today=${today} onJump=${jump} />`;
+  } else if (page === 'checklist') {
+    content = html`<${ChecklistPage} items=${items} today=${today} filters=${filters} setFilters=${setFilters} focus=${focus}
+      onUpdate=${updateItem}
+      onAdd=${() => setModal({ mode: 'add' })}
+      onEdit=${(item) => setModal({ mode: 'edit', item: item })}
+      onDelete=${(item) => setConfirm({ type: 'delete', item: item })}
+      onReset=${() => setConfirm({ type: 'reset' })} />`;
+  } else {
+    content = html`<${PlaceholderPage} pageId=${page} go=${go} />`;
+  }
+
+  return html`<div className="min-h-screen lg:flex">
+    <${Sidebar} page=${page} go=${go} />
+    <div className="min-w-0 flex-1">
+      <${Header} page=${page} go=${go} period=${period} setPeriod=${setPeriod} />
+      <main style=${GUTTER}>
+        <div className="mx-auto max-w-[1240px] py-6 lg:px-6">
+          ${!Store.ok && html`<div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-[#EBCB8B] bg-[#FFF8E6] px-4 py-3 text-sm text-[#7A4B00]"><${Icon} name="alert" size=${17} className="mt-0.5 shrink-0" />Penyimpanan browser tidak tersedia, jadi perubahan hanya bertahan selama halaman ini terbuka.</div>`}
+          ${content}
+        </div>
+      </main>
+    </div>
+    ${modal && html`<${ItemModal} key=${modal.mode + (modal.item ? modal.item.id : '')} mode=${modal.mode} item=${modal.item} defaultCategory=${defaultCategory} defaultDue=${defaultDue} onSave=${saveModal} onClose=${() => setModal(null)} />`}
+    ${confirm && html`<${ConfirmDialog}
+      title=${confirm.type === 'delete' ? 'Hapus item checklist?' : 'Kembalikan ke template?'}
+      message=${confirm.type === 'delete'
+        ? 'Item "' + confirm.item.title + '" akan dihapus dari periode ini.'
+        : 'Semua item, status, dan catatan periode ' + MONTHS[period.month - 1] + ' ' + period.year + ' akan diganti dengan template bawaan.'}
+      confirmLabel=${confirm.type === 'delete' ? 'Hapus' : 'Kembalikan'}
+      danger=${true}
+      onConfirm=${confirmAction}
+      onCancel=${() => setConfirm(null)} />`}
+    <${Toast} toast=${toast} />
+  </div>`;
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(html`<${App} />`);
+})();
+</script>
+
+</body></html>
